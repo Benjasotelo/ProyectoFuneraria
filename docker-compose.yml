@@ -1,0 +1,61 @@
+services:
+
+  # 1) Base de datos (MySQL)
+  db:
+    image: mysql:8.0
+    container_name: amordedios-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: amordediosdb
+      MYSQL_USER: amordedios
+      MYSQL_PASSWORD: amordedios123
+      MYSQL_ROOT_PASSWORD: root123
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - amordedios-net
+
+  # 2) Backend (Spring Boot)
+  backend:
+    build: ./backend
+    container_name: amordedios-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: amordediosdb
+      DB_USER: amordedios
+      DB_PASSWORD: amordedios123
+    ports:
+      - "8080:8080"
+    networks:
+      - amordedios-net
+
+  # 3) Frontend (React, servido con nginx)
+  frontend:
+    build: ./frontend
+    container_name: amordedios-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+    networks:
+      - amordedios-net
+
+networks:
+  amordedios-net:
+    driver: bridge
+
+volumes:
+  db_data:
